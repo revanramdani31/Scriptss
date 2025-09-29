@@ -11,10 +11,10 @@ public partial class Karya2 : Node2D
 	private TransformasiFast _transformasi = new TransformasiFast();
 
 	public override void _Ready()
-    {
+	{
 		ScreenUtils.Initialize(GetViewport()); // Initialize ScreenUtils
 		QueueRedraw();
-    }
+	}
 
 	public override void _Draw()
 	{
@@ -27,13 +27,13 @@ public partial class Karya2 : Node2D
 	private void MyTransformation()
 	{
 		Vector2 myPoint = new Vector2(50, 50);
-        Matrix4x4 myMatrix = TransformasiFast.Identity();
-        _transformasi.Translation(ref myMatrix, 10, 20); // Example usage
+		Matrix4x4 myMatrix = TransformasiFast.Identity();
+		_transformasi.Translation(ref myMatrix, 10, 20); // Example usage
 		List<Vector2> points = new List<Vector2>() { myPoint };
 		PrintUtils.PrintVector2List(points, "Koordinat Awal");
 		var transformedPoints = _transformasi.GetTransformPoint(myMatrix, points);
 		PrintUtils.PrintVector2List(transformedPoints, "Koordinat Transformasi");
-        // PrintUtils.PrintMatrix(myMatrix, "Transformation Matrix");
+		// PrintUtils.PrintMatrix(myMatrix, "Transformation Matrix");
 	}
 
 	private void MyPersegi(){
@@ -150,9 +150,9 @@ public partial class Karya2 : Node2D
 	}
 
 	public override void _ExitTree()
-    {
+	{
 		NodeUtils.DisposeAndNull(_bentukDasar, "_bentukDasar");
-        NodeUtils.DisposeAndNull(_transformasi, "_transformasi");
-        base._ExitTree();
-    }	
+		NodeUtils.DisposeAndNull(_transformasi, "_transformasi");
+		base._ExitTree();
+	}	
 }	

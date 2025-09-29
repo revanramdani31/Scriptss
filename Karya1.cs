@@ -1,69 +1,156 @@
-namespace Godot;
-
+// Karya1.cs (Versi Interaktif)
 using Godot;
 using System;
 using System.Collections.Generic;
 
 public partial class Karya1 : Node2D
 {
-	private BentukDasar _bentukDasar = new BentukDasar();
-	private Transformasi _transformasi = new Transformasi();
+	private List<InteractiveShape> _shapes = new List<InteractiveShape>();
+	private InteractiveShape _selectedShape = null;
+
+	private Vector2 _dragStartMousePos;
+	private Vector2 _dragStartShapePos;
 
 	public override void _Ready()
-    {
+	{
 		ScreenUtils.Initialize(GetViewport()); // Initialize ScreenUtils
-		QueueRedraw();
-    }
+
+		// Hapus bentuk-bentuk statis dan ganti dengan objek interaktif
+		// Contoh 1: Persegi
+		var persegiPoints = new List<Vector2>
+		{
+			new Vector2(100, 100),
+			new Vector2(150, 100),
+			new Vector2(150, 150),
+			new Vector2(100, 150)
+		};
+		_shapes.Add(new InteractiveShape(persegiPoints, ColorUtils.ColorStorage(4))); // Kuning
+
+		// Contoh 2: Persegi Panjang
+		var persegiPanjangPoints = new List<Vector2>
+		{
+			new Vector2(200, 150),
+			new Vector2(280, 150),
+			new Vector2(280, 190),
+			new Vector2(200, 190)
+		};
+		_shapes.Add(new InteractiveShape(persegiPanjangPoints, ColorUtils.ColorStorage(3))); // Biru
+
+		// Tambahkan tombol kembali
+		var backButton = new Button();
+		backButton.Text = "Back";
+		backButton.Position = new Vector2(10, 10);
+		AddChild(backButton);
+		backButton.Pressed += OnBackButtonPressed;
+	}
+
+	private void OnBackButtonPressed()
+	{
+		GetTree().ChangeSceneToFile("res://Scenes/Welcome.tscn");
+	}
 
 	public override void _Draw()
 	{
-		MarginPixel();
-		MyPersegi();
-		MyLingkaranDanElips();
-		MyTransformation();
-	}
-
-	private void MyTransformation()
-	{
-		Vector2 myPoint = new Vector2(50, 50);
-		float[,] myMatrix = new float[3, 3];
-		Transformasi.Matrix3x3Identity(myMatrix); // Corrected line
-		_transformasi.Translation(myMatrix, 10, 20, ref myPoint);
-		List<Vector2> points = new List<Vector2>() { myPoint };
-		PrintUtils.PrintVector2List(points, "Koordinat Awal");
-		var transformedPoints = _transformasi.GetTransformPoint(myMatrix, points);
-		PrintUtils.PrintVector2List(transformedPoints, "Koordinat Transformasi");
-	}
-
-	private void MyPersegi(){
-		var persegi1 = _bentukDasar.Persegi(100, 100, 50); // Gambar persegi di posisi (100, 100) dengan ukuran 50
-		GraphicsUtils.PutPixelAll(this, persegi1, GraphicsUtils.DrawStyle.DotStripDot, ColorUtils.ColorStorage(4), 3, 2);
-
-    	var persegipanjang1 = _bentukDasar.PersegiPanjang(200, 150, 80, 40); // Gambar persegi panjang
-		GraphicsUtils.PutPixelAll(this, persegipanjang1, GraphicsUtils.DrawStyle.StripStrip, ColorUtils.ColorStorage(3), 3, 2);
-	}
-
-	private void MyLingkaranDanElips()
-    {
-        // Draw a circle
-        var lingkaranPoints = _bentukDasar.Lingkaran(new Vector2(400, 100), 40);
-        GraphicsUtils.PutPixelAll(this, lingkaranPoints, GraphicsUtils.DrawStyle.CircleDot, ColorUtils.ColorStorage(2), gap: 2);
-
-        // Draw an ellipse
-        var elipsPoints = _bentukDasar.Elips(new Vector2(550, 250), 60, 30);
-        GraphicsUtils.PutPixelAll(this, elipsPoints, GraphicsUtils.DrawStyle.EllipseStrip, ColorUtils.ColorStorage(1), gap: 2);
-    }
-
-	private void MarginPixel(){
-		var margin = _bentukDasar.Margin();
+		// Gambar batas margin
+		var margin = new BentukDasar().Margin();
 		GraphicsUtils.PutPixelAll(this, margin, GraphicsUtils.DrawStyle.DotDot, ColorUtils.ColorStorage(6));
+
+		// Gambar setiap bentuk
+		foreach (var shape in _shapes)
+		{
+			shape.Draw(this);
+		}
 	}
 
-	public override void _ExitTree()
-    {
-		NodeUtils.DisposeAndNull(_bentukDasar, "_bentukDasar");
-        NodeUtils.DisposeAndNull(_transformasi, "_transformasi");
-        base._ExitTree();
-    }
-	
-}	
+	public override void _Process(double delta)
+	{
+		// Panggil QueueRedraw agar _Draw() dieksekusi setiap frame untuk update visual
+		QueueRedraw();
+
+		// Cek input keyboard untuk transformasi jika ada bentuk yang dipilih
+		if (_selectedShape != null)
+		{
+			HandleTransformationInput(delta);
+		}
+	}
+
+	private void HandleTransformationInput(double delta)
+	{
+		float rotationSpeed = Mathf.Pi; // Radian per detik (180 derajat/detik)
+		float scaleSpeed = 0.5f;
+
+		// Rotasi dengan panah kiri/kanan
+		if (Input.IsActionPressed("ui_left"))
+			_selectedShape.RotationRadian -= rotationSpeed * (float)delta;
+		if (Input.IsActionPressed("ui_right"))
+			_selectedShape.RotationRadian += rotationSpeed * (float)delta;
+
+		// Skala dengan tombol plus/minus
+		if (Input.IsKeyPressed(Key.Plus) || Input.IsKeyPressed(Key.Equal))
+			_selectedShape.Scale += new Vector2(scaleSpeed, scaleSpeed) * (float)delta;
+		if (Input.IsKeyPressed(Key.Minus))
+			_selectedShape.Scale -= new Vector2(scaleSpeed, scaleSpeed) * (float)delta;
+	}
+
+	public override void _Input(InputEvent @event)
+	{
+		// Logika untuk seleksi dan drag-and-drop
+		if (@event is InputEventMouseButton mouseButton)
+		{
+			if (mouseButton.ButtonIndex == MouseButton.Left)
+			{
+				if (mouseButton.Pressed)
+				{
+					HandleMouseClick(mouseButton.Position);
+				}
+				else
+				{
+					// Lepas drag
+					if (_selectedShape != null) _selectedShape.IsDragging = false;
+				}
+			}
+		}
+		else if (@event is InputEventMouseMotion mouseMotion)
+		{
+			if (_selectedShape != null && _selectedShape.IsDragging)
+			{
+				Vector2 mouseDelta = mouseMotion.Position - _dragStartMousePos;
+				_selectedShape.Position = _dragStartShapePos + mouseDelta;
+			}
+		}
+	}
+
+	private void HandleMouseClick(Vector2 clickPosition)
+	{
+		bool aShapeWasClicked = false;
+		// Iterasi dari atas ke bawah (bentuk yang terakhir digambar dicek duluan)
+		for (int i = _shapes.Count - 1; i >= 0; i--)
+		{
+			var shape = _shapes[i];
+			if (!aShapeWasClicked && shape.BoundingBox.HasPoint(clickPosition))
+			{
+				// Jika bentuk ini diklik, jadikan sebagai _selectedShape
+				_selectedShape = shape;
+				_selectedShape.IsSelected = true;
+				_selectedShape.IsDragging = true;
+				
+				// Simpan posisi awal untuk drag
+				_dragStartMousePos = clickPosition;
+				_dragStartShapePos = _selectedShape.Position;
+				
+				aShapeWasClicked = true;
+			}
+			else
+			{
+				// Batalkan seleksi bentuk lain
+				shape.IsSelected = false;
+			}
+		}
+
+		// Jika klik di area kosong, batalkan semua seleksi
+		if (!aShapeWasClicked)
+		{
+			_selectedShape = null;
+		}
+	}
+}
